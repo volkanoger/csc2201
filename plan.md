@@ -59,7 +59,11 @@ online-python.com'un kullandığı yöntem; COOP/COEP başlığı gerektirmez, G
   - Hata sonrası en derindeki kullanıcı satırı otomatik açılır ve vurgulanır.
 
 # DOSYA YAPISI
-- `index.html`: sayfa iskeleti, CodeMirror import map'i, lightbox
+- `index.html`: giriş sayfası; Python Editor, Algorithm Tool ve Tracing Tool butonları
+- `python-editor.html`: editör sayfa iskeleti, CodeMirror import map'i, lightbox
+- `algorithm-tool.html`: algoritma adımları ve alt adımları (1., 1.1, 1.1.1); Enter/Tab/Shift+Tab/Alt+↑↓, localStorage'a otomatik kayıt, .txt indirme/açma, kopyalama, yazdırma
+- `tracing-tool.html`: basit tablo (Excel benzeri); ok tuşları/Enter/Tab ile gezinme, Excel'den yapıştırma, satır/sütun ekleme-silme, sütun genişliği, localStorage'a otomatik kayıt, CSV indirme/açma
+- `tools.css`, `theme.js`: giriş sayfası ve iki aracın ortak stili ve tema düğmesi
 - `style.css`: tema değişkenleri, yerleşim, animasyonlar
 - `app.js`: dosya yöneticisi, konsol, Run/Stop, ayırıcı, tema, sürükle-bırak
 - `editor.js`: CodeMirror 6 kurulumu

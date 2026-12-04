@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tracing Tool</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233b6fd8'/%3E%3Crect x='6' y='7' width='20' height='18' rx='2' fill='none' stroke='white' stroke-width='2'/%3E%3Cpath d='M6 13h20M6 19h20M13 7v18M19 7v18' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="tools.css">
+</head>
+<body class="tool">
+  <header class="topbar">
+    <a class="brand home-link" href="index.html" title="Back to all tools">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><rect x="6" y="7" width="20" height="18" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M6 13h20M6 19h20M13 7v18M19 7v18" stroke="#fff" stroke-width="1.6"/></svg>
+      <span>Tracing Tool</span>
+    </a>
+
+    <div class="toolbar">
+      <button id="add-row" class="btn small" title="Insert a row below the selected cell">+ Row</button>
+      <button id="add-col" class="btn small" title="Insert a column right of the selected cell">+ Column</button>
+      <button id="del-row" class="btn small" title="Delete the selected row">− Row</button>
+      <button id="del-col" class="btn small" title="Delete the selected column">− Column</button>
+      <span class="sep"></span>
+      <button id="clear" class="btn small" title="Empty all cells">Clear</button>
+      <button id="open" class="btn small" title="Open a .csv file">Open</button>
+      <button id="save" class="btn small" title="Download as a .csv file (opens in Excel)">Download</button>
+      <input id="file-input" type="file" accept=".csv,text/csv,text/plain" hidden>
+    </div>
+
+    <span class="spacer"></span>
+    <button id="theme-toggle" class="icon-btn" title="Switch light / dark theme" aria-label="Switch theme">
+      <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    </button>
+  </header>
+
+  <main class="sheet-wrap">
+    <table id="sheet" class="sheet"></table>
+  </main>
+
+<script>
+(() => {
+  const KEY = 'tracing-tool';
+  const DEFAULT_ROWS = 20, DEFAULT_COLS = 8, DEFAULT_WIDTH = 110, MIN_WIDTH = 40;
+  const $ = (id) => document.getElementById(id);
+  const table = $('sheet');
+
+  let data = [];    // data[row][col] = string
+  let widths = [];  // column widths in px
+  let cur = { r: 0, c: 0 };
+
+  const rows = () => data.length;
+  const cols = () => (data[0] ? data[0].length : 0);
+  const emptyRow = (n) => Array.from({ length: n }, () => '');
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (saved && Array.isArray(saved.data) && saved.data.length) {
+        data = saved.data.map((r) => r.map((v) => String(v ?? '')));
+        widths = Array.isArray(saved.widths) ? saved.widths : [];
+      }
+    } catch (e) { /* start empty */ }
+    if (!data.length) data = Array.from({ length: DEFAULT_ROWS }, () => emptyRow(DEFAULT_COLS));
+    fixWidths();
+  }
+
+  function fixWidths() {
+    while (widths.length < cols()) widths.push(DEFAULT_WIDTH);
+    widths.length = cols();
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ data, widths })); } catch (e) {}
+  }
+
+  function colName(c) {
+    let s = '';
+    for (c++; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s;
+    return s;
+  }
+
+  function render() {
+    fixWidths();
+    table.textContent = '';
+    const colgroup = document.createElement('colgroup');
+    colgroup.append(document.createElement('col'));
+    widths.forEach((w) => { const col = document.createElement('col'); col.style.width = w + 'px'; colgroup.append(col); });
+    table.append(colgroup);
+    table.style.width = (44 + widths.reduce((a, b) => a + b, 0)) + 'px';
+
+    const thead = table.createTHead();
+    const hr = thead.insertRow();
+    const corner = document.createElement('th');
+    corner.className = 'rowhead';
+    hr.append(corner);
+    for (let c = 0; c < cols(); c++) {
+      const th = document.createElement('th');
+      const label = document.createElement('span');
+      label.className = 'col-label';
+      label.textContent = colName(c);
+      const grip = document.createElement('span');
+      grip.className = 'col-resize';
+      grip.title = 'Drag to resize';
+      grip.addEventListener('pointerdown', (e) => startResize(e, c));
+      grip.addEventListener('dblclick', () => { widths[c] = DEFAULT_WIDTH; save(); render(); focusCell(cur.r, cur.c); });
+      label.append(grip);
+      th.append(label);
+      hr.append(th);
+    }
+
+    const tbody = table.createTBody();
+    for (let r = 0; r < rows(); r++) {
+      const tr = tbody.insertRow();
+      if (r === 0) tr.className = 'header-row';
+      const rh = document.createElement('td');
+      rh.className = 'rowhead';
+      rh.textContent = r + 1;
+      tr.append(rh);
+      for (let c = 0; c < cols(); c++) {
+        const td = tr.insertCell();
+        const input = document.createElement('input');
+        input.value = data[r][c];
+        input.spellcheck = false;
+        input.autocomplete = 'off';
+        input.dataset.r = r;
+        input.dataset.c = c;
+        if (r === 0) input.placeholder = c === 0 ? 'step / line' : 'variable';
+        td.append(input);
+      }
+    }
+    highlight();
+  }
+
+  function cell(r, c) { return table.querySelector(`input[data-r="${r}"][data-c="${c}"]`); }
+
+  function focusCell(r, c, selectAll = true) {
+    r = Math.max(0, Math.min(r, rows() - 1));
+    c = Math.max(0, Math.min(c, cols() - 1));
+    const input = cell(r, c);
+    if (!input) return;
+    input.focus();
+    if (selectAll) input.select();
+  }
+
+  function highlight() {
+    table.querySelectorAll('.cur').forEach((el) => el.classList.remove('cur'));
+    const th = table.tHead && table.tHead.rows[0].cells[cur.c + 1];
+    if (th) th.classList.add('cur');
+    const tr = table.tBodies[0] && table.tBodies[0].rows[cur.r];
+    if (tr) tr.cells[0].classList.add('cur');
+  }
+
+  // ---------- Editing ----------
+
+  table.addEventListener('focusin', (e) => {
+    if (e.target.tagName !== 'INPUT') return;
+    cur = { r: +e.target.dataset.r, c: +e.target.dataset.c };
+    highlight();
+  });
+
+  table.addEventListener('input', (e) => {
+    const t = e.target;
+    data[+t.dataset.r][+t.dataset.c] = t.value;
+    save();
+  });
+
+  table.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t.tagName !== 'INPUT') return;
+    const r = +t.dataset.r, c = +t.dataset.c;
+    const atStart = t.selectionStart === 0 && t.selectionEnd === 0;
+    const atEnd = t.selectionStart === t.value.length && t.selectionEnd === t.value.length;
+    const all = t.selectionStart === 0 && t.selectionEnd === t.value.length;
+    let next = null;
+
+    if (e.key === 'Enter') next = e.shiftKey ? [r - 1, c] : [r + 1, c];
+    else if (e.key === 'Tab') next = e.shiftKey ? [r, c - 1] : [r, c + 1];
+    else if (e.key === 'ArrowUp') next = [r - 1, c];
+    else if (e.key === 'ArrowDown') next = [r + 1, c];
+    else if (e.key === 'ArrowLeft' && (atStart || all)) next = [r, c - 1];
+    else if (e.key === 'ArrowRight' && (atEnd || all)) next = [r, c + 1];
+    else if (e.key === 'Escape') { t.value = data[r][c]; t.select(); return; }
+
+    if (!next) return;
+    e.preventDefault();
+    let [nr, nc] = next;
+    // Enter on the last row adds a new row, so tracing can go on.
+    if (e.key === 'Enter' && !e.shiftKey && nr >= rows()) { data.push(emptyRow(cols())); save(); render(); }
+    if (e.key === 'Tab' && nc >= cols()) { nc = 0; nr = r + 1; if (nr >= rows()) { data.push(emptyRow(cols())); save(); render(); } }
+    if (e.key === 'Tab' && nc < 0) { nc = cols() - 1; nr = r - 1; }
+    if (nr < 0) return;
+    focusCell(nr, nc);
+  });
+
+  // Paste a block copied from Excel / Google Sheets (tab-separated) starting at this cell.
+  table.addEventListener('paste', (e) => {
+    const t = e.target;
+    if (t.tagName !== 'INPUT') return;
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!/[\t\n]/.test(text.replace(/\r?\n$/, ''))) return; // a single value: normal paste
+    e.preventDefault();
+    const block = text.replace(/\r/g, '').replace(/\n$/, '').split('\n').map((l) => l.split('\t'));
+    const r0 = +t.dataset.r, c0 = +t.dataset.c;
+    const needCols = c0 + Math.max(...block.map((l) => l.length));
+    while (cols() < needCols) data.forEach((row) => row.push(''));
+    while (rows() < r0 + block.length) data.push(emptyRow(cols()));
+    block.forEach((line, i) => line.forEach((v, j) => { data[r0 + i][c0 + j] = v; }));
+    save();
+    render();
+    focusCell(r0, c0);
+  });
+
+  // ---------- Column resize ----------
+
+  function startResize(e, c) {
+    e.preventDefault();
+    const startX = e.clientX, startW = widths[c];
+    const col = table.querySelectorAll('col')[c + 1];
+    const move = (ev) => {
+      widths[c] = Math.max(MIN_WIDTH, Math.round(startW + ev.clientX - startX));
+      col.style.width = widths[c] + 'px';
+      table.style.width = (44 + widths.reduce((a, b) => a + b, 0)) + 'px';
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      save();
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  }
+
+  // ---------- Rows and columns ----------
+
+  $('add-row').addEventListener('click', () => {
+    data.splice(cur.r + 1, 0, emptyRow(cols()));
+    save(); render(); focusCell(cur.r + 1, cur.c);
+  });
+  $('add-col').addEventListener('click', () => {
+    data.forEach((row) => row.splice(cur.c + 1, 0, ''));
+    widths.splice(cur.c + 1, 0, DEFAULT_WIDTH);
+    save(); render(); focusCell(cur.r, cur.c + 1);
+  });
+  $('del-row').addEventListener('click', () => {
+    if (rows() <= 1) return;
+    data.splice(cur.r, 1);
+    save(); render(); focusCell(Math.min(cur.r, rows() - 1), cur.c);
+  });
+  $('del-col').addEventListener('click', () => {
+    if (cols() <= 1) return;
+    data.forEach((row) => row.splice(cur.c, 1));
+    widths.splice(cur.c, 1);
+    save(); render(); focusCell(cur.r, Math.min(cur.c, cols() - 1));
+  });
+  $('clear').addEventListener('click', () => {
+    if (data.every((row) => row.every((v) => !v.trim()))) return;
+    if (!confirm('Empty all cells?\n(Use Download first to keep a copy.)')) return;
+    data = Array.from({ length: DEFAULT_ROWS }, () => emptyRow(DEFAULT_COLS));
+    widths = [];
+    save(); render(); focusCell(0, 0);
+  });
+
+  // ---------- CSV ----------
+
+  function toCSV() {
+    // Leave out empty rows and columns at the end.
+    let lastRow = -1, lastCol = -1;
+    data.forEach((row, r) => row.forEach((v, c) => {
+      if (v !== '') { lastRow = Math.max(lastRow, r); lastCol = Math.max(lastCol, c); }
+    }));
+    const quote = (v) => (/[",\n\r;]/.test(v) || /^\s|\s$/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+    return data.slice(0, lastRow + 1)
+      .map((row) => row.slice(0, lastCol + 1).map(quote).join(','))
+      .join('\r\n') + '\r\n';
+  }
+
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, '');
+    // Excel in some languages uses ";" as the separator.
+    const firstLine = text.split(/\r?\n/)[0];
+    const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';'
+      : (firstLine.includes('\t') && !firstLine.includes(',') ? '\t' : ',');
+    const out = [];
+    let row = [], field = '', inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (ch === '"') inQuotes = false;
+        else field += ch;
+      } else if (ch === '"') inQuotes = true;
+      else if (ch === sep) { row.push(field); field = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(field); out.push(row); row = []; field = '';
+      } else field += ch;
+    }
+    if (field !== '' || row.length) { row.push(field); out.push(row); }
+    return out;
+  }
+
+  $('save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    // The BOM makes Excel read Turkish characters correctly.
+    a.href = URL.createObjectURL(new Blob(['﻿' + toCSV()], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'trace.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('open').addEventListener('click', () => $('file-input').click());
+  $('file-input').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const hasData = data.some((row) => row.some((v) => v.trim()));
+    if (hasData && !confirm(`Open "${file.name}"? The current table will be replaced.`)) return;
+    const parsed = parseCSV(await file.text());
+    const nCols = Math.max(DEFAULT_COLS, ...parsed.map((r) => r.length));
+    const nRows = Math.max(DEFAULT_ROWS, parsed.length + 1);
+    data = Array.from({ length: nRows }, (_, r) => {
+      const row = emptyRow(nCols);
+      (parsed[r] || []).forEach((v, c) => { row[c] = v; });
+      return row;
+    });
+    widths = [];
+    save(); render(); focusCell(0, 0);
+  });
+
+  load();
+  render();
+  focusCell(0, 0);
+})();
+</script>
+</body>
+</html>
