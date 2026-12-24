@@ -82,8 +82,11 @@ kbd {
 .step-num {
   flex: none;
   min-width: 2.2em;
+  /* Match the textarea's first line: 1px border + 4px padding on top,
+     and the same line box height (15px × 1.45), so the number and the
+     text share one baseline. */
   padding-top: 5px;
-  font: 600 14px var(--mono);
+  font: 600 14px/21.75px var(--mono);
   color: var(--accent);
   text-align: right;
   white-space: nowrap;
