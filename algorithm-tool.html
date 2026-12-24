@@ -35,7 +35,16 @@
   <main class="algo-wrap">
     <div class="algo-paper">
       <input id="title" class="algo-title" type="text" placeholder="Algorithm name (e.g. Find the largest number)" spellcheck="false">
-      <ol id="steps" class="steps"></ol>
+      <div class="algo-body">
+        <div id="symbols" class="symbol-bar" role="toolbar" aria-label="Insert a symbol">
+          <button class="sym-btn" data-sym="≠" title="Not equal">≠</button>
+          <button class="sym-btn" data-sym="≤" title="Less than or equal">≤</button>
+          <button class="sym-btn" data-sym="≥" title="Greater than or equal">≥</button>
+          <button class="sym-btn" data-sym="|" title="Vertical bar">|</button>
+          <button class="sym-btn" data-sym="←" title="Left arrow (assign)">←</button>
+        </div>
+        <ol id="steps" class="steps"></ol>
+      </div>
       <div class="add-row">
         <button id="add-step" class="btn small primary">+ Step</button>
         <button id="add-sub" class="btn small">+ Sub-step</button>
@@ -356,6 +365,26 @@
     if (!empty && !confirm(`Open "${file.name}"? The current algorithm will be replaced.`)) return;
     fromText(await file.text());
   });
+  // ---------- Symbol buttons ----------
+
+  // The field the symbol goes into: the title or a step, whichever was used last.
+  let lastField = null;
+  titleEl.addEventListener('focus', () => { lastField = titleEl; });
+  list.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') lastField = e.target; });
+
+  const symbols = $('symbols');
+  // Keep the caret in the text while a button is pressed with the mouse.
+  symbols.addEventListener('mousedown', (e) => { if (e.target.closest('.sym-btn')) e.preventDefault(); });
+  symbols.addEventListener('click', (e) => {
+    const btn = e.target.closest('.sym-btn');
+    if (!btn) return;
+    let field = lastField && lastField.isConnected ? lastField : list.querySelectorAll('textarea')[currentIndex()];
+    if (!field) return;
+    field.focus();
+    field.setRangeText(btn.dataset.sym, field.selectionStart, field.selectionEnd, 'end');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
   titleEl.addEventListener('input', save);
   titleEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); focusStep(0); }
