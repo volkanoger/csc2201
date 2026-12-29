@@ -142,11 +142,13 @@ function scheduleSave(name) {
 }
 
 function flushSaves() {
+  const pending = [];
   for (const [name, timer] of saveTimers) {
     clearTimeout(timer);
-    if (state.files.has(name)) storage.saveFile(name, state.files.get(name));
+    if (state.files.has(name)) pending.push(storage.saveFile(name, state.files.get(name)));
   }
   saveTimers.clear();
+  return Promise.all(pending);
 }
 
 // ============================================================
@@ -771,6 +773,16 @@ async function main() {
   // Files dropped anywhere else should not make the browser open them.
   window.addEventListener('dragover', (e) => hasFiles(e) && e.preventDefault());
   window.addEventListener('drop', (e) => hasFiles(e) && e.preventDefault());
+
+  // Debug button: save the latest edits, open the same file in the debugger.
+  $('open-debugger').addEventListener('click', async (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // new tab/window: let the browser handle it
+    e.preventDefault();
+    const target = e.currentTarget.href;
+    try { await flushSaves(); } catch (err) { console.warn('Could not save before opening the debugger:', err); }
+    lsSet('debugger.activeFile', state.active);
+    location.href = target;
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushSaves();

@@ -144,6 +144,7 @@ button:disabled { cursor: default; opacity: .45; }
 .btn.primary:not(:disabled):hover { filter: brightness(1.08); background: var(--accent); }
 .btn.danger { background: var(--out-error); border-color: var(--out-error); color: #fff; }
 .btn.ghost { border-color: transparent; background: transparent; }
+a.btn { color: inherit; text-decoration: none; }
 .btn.small { height: 26px; padding: 0 10px; font-size: 13px; }
 .btn svg { width: 14px; height: 14px; }
 
