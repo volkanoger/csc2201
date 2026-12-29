@@ -105,7 +105,7 @@ kbd {
 .step:focus-within { background: var(--active-line); }
 .step-num {
   flex: none;
-  min-width: 2.2em;
+  min-width: 4.8em;
   /* Match the textarea's first line: 1px border + 4px padding on top,
      and the same line box height (15px × 1.45), so the number and the
      text share one baseline. */

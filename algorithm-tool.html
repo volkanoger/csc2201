@@ -137,7 +137,7 @@
 
       const num = document.createElement('span');
       num.className = 'step-num';
-      num.textContent = nums[i];
+      num.textContent = 'Step ' + nums[i];
 
       const ta = document.createElement('textarea');
       ta.rows = 1;
@@ -279,7 +279,7 @@
     const nums = numbers();
     const lines = [];
     if (titleEl.value.trim()) lines.push(titleEl.value.trim(), '');
-    steps.forEach((s, i) => lines.push('    '.repeat(s.level) + nums[i] + ' ' + s.text));
+    steps.forEach((s, i) => lines.push('    '.repeat(s.level) + 'Step ' + nums[i] + ' ' + s.text));
     return lines.join('\n') + '\n';
   }
 
@@ -289,7 +289,7 @@
     let title = '';
     for (const line of lines) {
       if (!line.trim()) continue;
-      const m = line.match(/^(\s*)(\d+(?:\.\d+)*)\.?\s*(.*)$/);
+      const m = line.match(/^(\s*)(?:Step\s+)?(\d+(?:\.\d+)*)\.?\s*(.*)$/i);
       if (m) {
         const level = m[2].split('.').length - 1;
         result.push({ text: m[3], level });
