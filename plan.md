@@ -58,9 +58,25 @@ online-python.com'un kullandığı yöntem; COOP/COEP başlığı gerektirmez, G
   - Dosya/satır bilgisine tıklanınca o dosya editörde açılır ve satır vurgulanır.
   - Hata sonrası en derindeki kullanıcı satırı otomatik açılır ve vurgulanır.
 
+# DEBUGGER (`debug` dalı)
+- `python-editor-debugger.html`, editörle aynı IndexedDB dosyalarını kullanır (yazdığın kodu orada açarsın).
+- **İki sayfanın kodu ayrıdır**: editör sayfası (`python-editor.html`, `app.js`, `editor.js`, `worker.js`) debugger'dan hiç etkilenmez. Debugger'ın kopyaları `debugger-app.js`, `debugger-editor.js`, `debugger-worker.js`; kendi parçaları `debugger.js`, `debugger.css`. Ortak olanlar yalnızca değiştirilmeyen `storage.js` (aynı dosyalar), `style.css`, `sw.js` (bir klasörde tek Service Worker olabilir) ve tema ayarı. Debugger'ın diğer `localStorage` anahtarları `debugger.` ile başlar (`breakpoints`, `watches`, `debugHeight` yalnızca debugger'ındır).
+- Bir sayfada yapılan bir değişiklik diğerine kopyalanacaksa elle yapılmalıdır.
+- Satır numarasına (veya solundaki boşluğa) tıklamak kesme noktası (breakpoint) koyar/kaldırır; kesme noktaları ve izlenen ifadeler `localStorage`'da saklanır.
+- **Debug (F5)**: kesme noktası yoksa ilk satırda durur. Durunca: Continue (F5), Step over (F10), Step into (F11), Step out (Shift+F11); çalışırken Pause (F6); Stop (Shift+F5). **Run (Ctrl+Enter)** durmadan çalıştırır.
+- Worker'da `sys.settrace` her kullanıcı satırından önce çağrılır. Durulacaksa yığın ve değişkenlerin anlık görüntüsü `{type:'paused', id, data}` ile sayfaya gider; Python, `input()` ile aynı Service Worker kanalından (senkron XHR) sıradaki komutu bekler.
+- Program serbest çalışırken her ~0,2 sn'de sayfaya `{type:'pollRequest', id}` gönderip aynı kanaldan sorar; sayfa hemen cevap verir (değişiklik yoksa boş). Pause isteği ve değişen kesme noktaları/izleme ifadeleri böyle ulaşır (`pauseSeq` eski Pause isteklerinin tekrar durdurmasını önler). `sw.js` değiştirilmedi.
+- Boş satır/yorumdaki kesme noktası bir sonraki çalışan satıra kayar.
+- Değişkenler paneli: seçili çerçevenin yerel ve global değişkenleri (modül, fonksiyon ve sınıflar gizli), liste/sözlük/nesneler açılabilir ağaç; bir önceki duruştan beri değişen değerler vurgulanır. Editörde bir değişkenin üzerine gelince değeri görünür.
+- Hata olursa program biter ama hatanın olduğu andaki değişkenler ve çağrı yığını gösterilir.
+- Hata ayıklarken editör salt okunurdur (Stop ile düzenlemeye dönülür).
+
 # DOSYA YAPISI
 - `index.html`: giriş sayfası; Python Editor, Algorithm Tool ve Tracing Tool butonları
 - `python-editor.html`: editör sayfa iskeleti, CodeMirror import map'i, lightbox
+- `python-editor-debugger.html`: aynı dosyalarla çalışan hata ayıklayıcı sayfası (bkz. DEBUGGER)
+- `debugger.js`, `debugger.css`: hata ayıklayıcının arayüzü (değişkenler, izleme, çağrı yığını, kesme noktaları)
+- `debugger-app.js`, `debugger-editor.js`, `debugger-worker.js`: `app.js`, `editor.js`, `worker.js`'in debugger sayfasına ait ayrı kopyaları
 - `algorithm-tool.html`: algoritma adımları ve alt adımları (1., 1.1, 1.1.1); Enter/Tab/Shift+Tab/Alt+↑↓, localStorage'a otomatik kayıt, .txt indirme/açma, kopyalama, yazdırma
 - `tracing-tool.html`: basit tablo (Excel benzeri); ok tuşları/Enter/Tab ile gezinme, Excel'den yapıştırma, satır/sütun ekleme-silme, sütun genişliği, localStorage'a otomatik kayıt, CSV indirme/açma
 - `tools.css`, `theme.js`: giriş sayfası ve iki aracın ortak stili ve tema düğmesi

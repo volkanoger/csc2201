@@ -46,6 +46,8 @@ kbd {
 }
 .tool-btn:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
 .tool-btn svg { width: 44px; height: 44px; color: var(--accent); }
+/* The debugger's bug icon is green (dark green in the light theme, light green in the dark one). */
+.tool-btn.debugger-btn svg { color: var(--out-stdin); }
 .tool-btn strong { font-size: 17px; }
 .tool-btn small { color: var(--muted); font-size: 13px; line-height: 1.35; }
 
